@@ -1,0 +1,16 @@
+services:
+  db:
+    image: mysql:8.0 # Specify the MySQL image and version
+    restart: always # Ensures the container restarts if it stops
+    environment:
+      MYSQL_ROOT_PASSWORD: your_root_password # Set the root password
+      MYSQL_DATABASE: your_database_name # Define a default database
+      MYSQL_USER: your_user # Create a new user
+      MYSQL_PASSWORD: your_user_password # Set the password for the new user
+    ports:
+      - "3306:3306" # Map host port 3306 to container port 3306
+    volumes:
+      - mysql_data:/var/lib/mysql # Persist data in a named volume
+
+volumes:
+  mysql_data: # Define the named volume
