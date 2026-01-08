@@ -116,8 +116,8 @@ async function analyzingUrl(url) {
   }
 
   const [res] = await db.query(
-    "INSERT INTO results (url, raw_result, analyzed_at) VALUES (?, ?, ?)",
-    [url, resultText, new Date()]
+    "INSERT INTO results (url, raw_result, analyzed_at, image) VALUES (?, ?, ?, ?)",
+    [url, resultText, new Date(), detectionResult.screenshot?.filename]
   );
 
   return res.insertId;

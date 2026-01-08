@@ -4,9 +4,13 @@ const { v4: uuidv4 } = require("uuid");
 const { createChannel, QUEUE_NAME } = require("./rabbit");
 const db = require("./db").db;
 const { rateLimit } = require("express-rate-limit");
+const path = require("path");
+const fs = require("fs").promises;
+const apiKey = require("./middleware/apikey");
 
 async function startServer() {
   const app = express();
+  app.use(apiKey.validateApiKey);
 
   const limiter = rateLimit({
     windowMs: 1 * 60 * 1000,
@@ -95,13 +99,12 @@ async function startServer() {
     if (!isCompleted) {
       return res.json({
         status: jobStatus,
-        message:
-          "Job is being processed",
+        message: "Job is being processed",
       });
     }
 
     const [results] = await db.query(
-      "SELECT aj.url, aj.status, r.raw_result, aj.created_at, aj.finished_at FROM analysis_jobs aj LEFT JOIN results r ON aj.result_id = r.id WHERE aj.job_id = ?",
+      "SELECT aj.url, aj.status, r.raw_result, r.image, aj.created_at, aj.finished_at FROM analysis_jobs aj LEFT JOIN results r ON aj.result_id = r.id WHERE aj.job_id = ?",
       [jobId]
     );
 
@@ -110,6 +113,16 @@ async function startServer() {
     }
 
     res.json({ status: "completed", result: results[0] });
+  });
+
+  app.get("/screenshots/:filename", async (req, res) => {
+    const imagePath = path.join(__dirname, "../screenshots", req.params.filename);
+    try {
+      await fs.access(imagePath);
+      return res.sendFile(imagePath);
+    } catch (error) {
+      return res.status(404).json({ error: "Screenshot not found" });
+    }
   });
 
   app.listen(3000, () =>

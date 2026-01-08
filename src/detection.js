@@ -385,6 +385,7 @@ class Detection {
       sslInfo: null,
       whoisInfo: null,
       screenshot: null,
+      filename: null,
     };
 
     console.log("📊 Extracting URL features...");
@@ -405,6 +406,8 @@ class Detection {
       returnBase64: true,
       timeout: 30000,
     });
+
+    result.filename = result.screenshot.filename;
 
     // No manual risk scoring - let Gemini do the reasoning
     return result;
