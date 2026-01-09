@@ -141,8 +141,8 @@ async function startServer() {
     }
   });
 
-  app.listen(3000, () =>
-    console.log("Producer running on localhost port 3000")
+  app.listen(3333, () =>
+    console.log("Producer running on localhost port 3333")
   );
 }
 

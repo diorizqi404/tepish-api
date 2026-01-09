@@ -1,16 +1,103 @@
 services:
-  db:
-    image: mysql:8.0 # Specify the MySQL image and version
-    restart: always # Ensures the container restarts if it stops
-    environment:
-      MYSQL_ROOT_PASSWORD: your_root_password # Set the root password
-      MYSQL_DATABASE: your_database_name # Define a default database
-      MYSQL_USER: your_user # Create a new user
-      MYSQL_PASSWORD: your_user_password # Set the password for the new user
+  # Node.js API Server
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
     ports:
-      - "3306:3306" # Map host port 3306 to container port 3306
+      - "127.0.0.1:3333:3333"
+    environment:
+      - NODE_ENV=production
+      - RABBIT_URL=amqp://tepish:tepish123@rabbitmq:5672
+      - DB_HOST=db
+      - DB_PORT=3306
+      - DB_USER=tepish
+      - DB_PASSWORD=tepish123
+      - DB_NAME=tepish
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - MODEL_ID=${MODEL_ID:-gemini-2.5-flash-lite}
+      - WHOIS_APILAYER_KEY=${WHOIS_APILAYER_KEY}
+      - API_KEY=${API_KEY}
+      - ALLOWED_ORIGIN=${ALLOWED_ORIGIN:-*}
+      - API_RETRIES=3
+      - API_RETRY_BASE_MS=3000
     volumes:
-      - mysql_data:/var/lib/mysql # Persist data in a named volume
+      - screenshots_data:/app/screenshots
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    command: ["node", "src/app.js"]
+
+  # Node.js Worker (Background Job Processor)
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - RABBIT_URL=amqp://tepish:tepish123@rabbitmq:5672
+      - DB_HOST=db
+      - DB_PORT=3306
+      - DB_USER=tepish
+      - DB_PASSWORD=tepish123
+      - DB_NAME=tepish
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - MODEL_ID=${MODEL_ID:-gemini-2.5-flash-lite}
+      - WHOIS_APILAYER_KEY=${WHOIS_APILAYER_KEY}
+      - API_RETRIES=3
+      - API_RETRY_BASE_MS=3000
+    volumes:
+      - screenshots_data:/app/screenshots
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    command: ["node", "src/worker.js"]
+
+  # MySQL Database
+  db:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword123
+      MYSQL_DATABASE: tepish
+      MYSQL_USER: tepish
+      MYSQL_PASSWORD: tepish123
+    # ports:
+    #   - "3306:3306"  # Uncomment jika perlu akses dari host (debugging)
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-prootpassword123"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # RabbitMQ Message Queue
+  rabbitmq:
+    image: rabbitmq:management-alpine
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: tepish
+      RABBITMQ_DEFAULT_PASS: tepish123
+    ports:
+      # - "5672:5672"   # AMQP - tidak perlu expose, internal only
+      - "15672:15672"   # Management UI - optional, untuk monitoring
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "check_running"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
 volumes:
-  mysql_data: # Define the named volume
+  mysql_data:
+  rabbitmq_data:
+  screenshots_data:
