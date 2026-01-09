@@ -7,10 +7,22 @@ const { rateLimit } = require("express-rate-limit");
 const path = require("path");
 const fs = require("fs").promises;
 const apiKey = require("./middleware/apikey");
+const cors = require("cors");
 
 async function startServer() {
   const app = express();
-  app.use(apiKey.validateApiKey);
+
+  // Trust proxy untuk rate limiter (jika di belakang reverse proxy/cloudflare)
+  app.set('trust proxy', 1);
+
+  app.use(
+    cors({
+      origin: [
+        process.env.ALLOWED_ORIGIN,
+      ],
+      // atau origin: '*' untuk allow semua (kurang aman)
+    }),
+  );
 
   const limiter = rateLimit({
     windowMs: 1 * 60 * 1000,
@@ -19,14 +31,14 @@ async function startServer() {
     legacyHeaders: false,
     message: {
       error:
-        "lu kalau pake api jangan brutal apa nigga, servernya kerja berat tolol!",
+        "lu kalau pake api jangan brutal apa nigga, servernya kerja berat woi!",
     },
   });
 
   const { channel } = await createChannel();
   app.use(express.json(), limiter);
 
-  app.post("/scan", async (req, res) => {
+  app.post("/scan", apiKey.validateApiKey, async (req, res) => {
     const { rawUrl } = req.body;
     if (!rawUrl) return res.status(400).send({ error: "URL is required" });
 
@@ -70,7 +82,7 @@ async function startServer() {
   });
 
   // Endpoint to get results by jobId
-  app.get("/results/:jobId", async (req, res) => {
+  app.get("/results/:jobId", apiKey.validateApiKey, async (req, res) => {
     const { jobId } = req.params;
     if (!jobId) return res.status(400).send({ error: "jobId is required" });
 
@@ -116,7 +128,11 @@ async function startServer() {
   });
 
   app.get("/screenshots/:filename", async (req, res) => {
-    const imagePath = path.join(__dirname, "../screenshots", req.params.filename);
+    const imagePath = path.join(
+      __dirname,
+      "../screenshots",
+      req.params.filename
+    );
     try {
       await fs.access(imagePath);
       return res.sendFile(imagePath);
